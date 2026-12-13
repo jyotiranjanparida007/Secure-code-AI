@@ -1,0 +1,361 @@
+.security-monitor {
+  position: fixed;
+  z-index: 980;
+  right: 22px;
+  bottom: 20px;
+  display: grid;
+  justify-items: end;
+  gap: 10px;
+  color: var(--text);
+  font-family: "Plus Jakarta Sans", Inter, "Segoe UI", sans-serif;
+}
+
+.security-monitor-launcher {
+  display: inline-flex;
+  min-height: 46px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px;
+  color: #fff;
+  background: var(--forest);
+  border: 1px solid var(--forest);
+  border-radius: 999px;
+  box-shadow: 0 12px 30px rgba(27, 44, 32, 0.22);
+  cursor: pointer;
+  font: 700 13px/1 "Plus Jakarta Sans", Inter, "Segoe UI", sans-serif;
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+
+.security-monitor-launcher:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 36px rgba(27, 44, 32, 0.28);
+}
+
+:root[data-theme="dark"] .security-monitor-launcher {
+  color: #17211a;
+}
+
+.monitor-status-dot {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 auto;
+  background: #c28d4a;
+  border-radius: 50%;
+}
+
+.monitor-status-dot.is-live {
+  background: #b6d2a7;
+  box-shadow: 0 0 0 4px rgba(182, 210, 167, 0.2);
+  animation: monitor-pulse 2s ease-out infinite;
+}
+
+.monitor-status-dot.is-error {
+  background: #d98b81;
+}
+
+.security-monitor-panel[hidden] {
+  display: none !important;
+}
+
+.security-monitor-panel:not([hidden]) {
+  display: flex;
+}
+
+.security-monitor-panel {
+  position: absolute;
+  right: 0;
+  bottom: 58px;
+  width: min(420px, calc(100vw - 32px));
+  max-height: min(660px, calc(100vh - 112px));
+  flex-direction: column;
+  overflow: hidden;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 17px;
+  box-shadow: 0 24px 64px rgba(27, 44, 32, 0.2);
+  animation: notification-panel-in 160ms ease-out both;
+}
+
+:root[data-theme="dark"] .security-monitor-panel {
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.42);
+}
+
+.security-monitor-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 18px 18px 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.security-monitor-title {
+  display: grid;
+  gap: 5px;
+}
+
+.security-monitor-title strong {
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.security-monitor-title span {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.security-monitor-controls {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.security-monitor-refresh,
+.security-monitor-close {
+  min-height: 32px;
+  padding: 6px 9px;
+  color: var(--forest);
+  background: var(--hover);
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  font: 700 11px/1 "Plus Jakarta Sans", Inter, "Segoe UI", sans-serif;
+}
+
+.security-monitor-refresh:disabled {
+  cursor: progress;
+  opacity: 0.65;
+}
+
+.security-monitor-close {
+  width: 32px;
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+  font-size: 21px;
+}
+
+.security-monitor-services {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding: 12px 18px 0;
+}
+
+.security-monitor-services span {
+  padding: 5px 8px;
+  color: var(--muted);
+  background: var(--hover);
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.security-monitor-services .is-good {
+  color: #47694c;
+  background: #e8f0e5;
+}
+
+.security-monitor-services .is-bad {
+  color: #94534d;
+  background: #f7e9e5;
+}
+
+:root[data-theme="dark"] .security-monitor-services .is-good {
+  color: #d2e8cc;
+  background: #2a4030;
+}
+
+:root[data-theme="dark"] .security-monitor-services .is-bad {
+  color: #f1c0b9;
+  background: #4a302e;
+}
+
+.security-monitor-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  padding: 13px 18px;
+}
+
+.security-monitor-metric {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 11px 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+}
+
+.security-monitor-metric span {
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.35;
+}
+
+.security-monitor-metric strong {
+  color: var(--forest);
+  font-size: 21px;
+  line-height: 1.1;
+}
+
+.security-monitor-access,
+.security-monitor-error {
+  margin: 0;
+  padding: 0 18px 11px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.security-monitor-error {
+  color: #a44f48;
+}
+
+.security-monitor-activity {
+  min-height: 80px;
+  overflow-y: auto;
+  padding: 0 18px 10px;
+}
+
+.security-monitor-activity h3 {
+  margin: 4px 0 8px;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.security-monitor-empty {
+  margin: 0;
+  padding: 12px;
+  color: var(--muted);
+  background: var(--bg);
+  border-radius: 10px;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.security-monitor-list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.security-monitor-event {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.security-monitor-event:last-child {
+  border-bottom: 0;
+}
+
+.security-monitor-event-copy {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.security-monitor-event-copy strong {
+  overflow: hidden;
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.security-monitor-event-copy span {
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.security-monitor-event time {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.security-monitor-footer {
+  padding: 11px 18px;
+  color: var(--muted);
+  background: var(--bg);
+  border-top: 1px solid var(--border);
+  font-size: 10px;
+}
+
+.security-monitor button:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--sage) 55%, transparent);
+  outline-offset: 2px;
+}
+
+@keyframes monitor-pulse {
+  50% {
+    box-shadow: 0 0 0 7px rgba(182, 210, 167, 0.04);
+  }
+}
+
+@media (max-width: 520px) {
+  .security-monitor {
+    right: 10px;
+    bottom: 12px;
+  }
+
+  .security-monitor-panel {
+    bottom: 56px;
+    width: calc(100vw - 30px);
+    max-height: calc(100vh - 84px);
+    border-radius: 14px;
+  }
+
+  .security-monitor-header {
+    padding: 15px 14px 12px;
+  }
+
+  .security-monitor-services {
+    padding-right: 14px;
+    padding-left: 14px;
+  }
+
+  .security-monitor-summary {
+    gap: 6px;
+    padding: 11px 14px;
+  }
+
+  .security-monitor-metric {
+    padding: 9px;
+  }
+
+  .security-monitor-access,
+  .security-monitor-error {
+    padding-right: 14px;
+    padding-left: 14px;
+  }
+
+  .security-monitor-activity {
+    padding-right: 14px;
+    padding-left: 14px;
+  }
+
+  .security-monitor-footer {
+    padding-right: 14px;
+    padding-left: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .monitor-status-dot.is-live,
+  .security-monitor-panel {
+    animation: none;
+  }
+}
