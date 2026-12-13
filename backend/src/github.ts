@@ -1,59 +1,115 @@
-function parseRepo(repo: string): { owner: string; name: string } {
-  const clean = repo.trim().replace(/^https?:\/\/github\.com\//i, "").replace(/\.git$/i, "").replace(/^\/+|\/+$/g, "");
-  const parts = clean.split("/");
-  if (parts.length !== 2 || !parts[0] || !parts[1]) throw new Error("A valid GitHub repository must use owner/repository format.");
-  return { owner: parts[0], name: parts[1] };
-}
+export type GitHubCommitSummary = {
+  sha: string;
+  shortSha: string;
+  message: string;
+  author: string;
+  date: string;
+  url: string;
+};
 
-async function githubJson(url: string, token?: string): Promise<any> {
-  const response = await fetch(url, {
-    headers: {
-      Accept: "application/vnd.github+json",
-      "User-Agent": "SecureCode-AI",
-      ...(token ? { Authorization: `Bearer ${token}` } : {})
-    }
-  });
-  if (!response.ok) throw new Error(`GitHub request failed (${response.status}).`);
-  return response.json();
-}
-
-export async function fetchRecentCommits(repo: string, branch?: string, token?: string) {
-  const { owner, name } = parseRepo(repo);
-  const params = new URLSearchParams({ per_page: "20", ...(branch ? { sha: branch } : {}) });
-  const commits = await githubJson(`https://api.github.com/repos/${owner}/${name}/commits?${params}`, token) as Array<any>;
-  return commits.map((commit) => ({
-    sha: commit.sha,
-    shortSha: commit.sha?.slice(0, 7),
-    message: commit.commit?.message,
-    author: commit.commit?.author?.name,
-    date: commit.commit?.author?.date
-  }));
-}
-
-export async function fetchRepoZip(repo: string, branch?: string, token?: string) {
-  const { owner, name } = parseRepo(repo);
-  let resolvedBranch = branch;
-  if (!resolvedBranch) {
-    const metadata = await githubJson(`https://api.github.com/repos/${owner}/${name}`, token) as { default_branch?: string };
-    resolvedBranch = metadata.default_branch || "main";
+export function parseGitHubRepo(input: string): { owner: string; repo: string } {
+  const trimmed = input.trim().replace(/\.git$/i, "").replace(/\/+$/, "");
+  const urlMatch = trimmed.match(/github\.com[:/]([^/]+)\/([^/]+)/i);
+  if (urlMatch) {
+    return { owner: urlMatch[1], repo: urlMatch[2] };
   }
-  const response = await fetch(`https://codeload.github.com/${owner}/${name}/zip/refs/heads/${encodeURIComponent(resolvedBranch)}`, {
-    headers: { "User-Agent": "SecureCode-AI", ...(token ? { Authorization: `Bearer ${token}` } : {}) }
-  });
-  if (!response.ok) throw new Error(`GitHub could not fetch repository ZIP (${response.status}).`);
-  return { buffer: Buffer.from(await response.arrayBuffer()), fullName: `${owner}/${name}`, branch: resolvedBranch };
+  const slugMatch = trimmed.match(/^([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)$/);
+  if (slugMatch) {
+    return { owner: slugMatch[1], repo: slugMatch[2] };
+  }
+  throw new Error("Enter a valid GitHub repository (owner/repo or https://github.com/owner/repo).");
 }
 
-export async function fetchCommitPatch(repo: string, sha: string, token?: string) {
-  const { owner, name } = parseRepo(repo);
-  const commit = await githubJson(`https://api.github.com/repos/${owner}/${name}/commits/${encodeURIComponent(sha)}`, token) as any;
-  const patchText = (commit.files || [])
-    .map((file: any) => `// === ${file.filename} ===\n${file.patch || ""}`)
-    .join("\n\n");
+function buildHeaders(token?: string): Record<string, string> {
+  const headers: Record<string, string> = {
+    Accept: "application/vnd.github+json",
+    "User-Agent": "SecureCode-AI"
+  };
+  if (token && token.trim()) {
+    headers.Authorization = `Bearer ${token.trim()}`;
+  }
+  return headers;
+}
+
+async function githubFetch(url: string, token?: string): Promise<Response> {
+  const res = await fetch(url, { headers: buildHeaders(token) });
+  if (!res.ok) {
+    let detail = `GitHub API returned ${res.status}`;
+    try {
+      const body = (await res.json()) as { message?: string };
+      if (body?.message) detail = `GitHub: ${body.message}`;
+    } catch {
+      // ignore non-JSON error body
+    }
+    throw new Error(detail);
+  }
+  return res;
+}
+
+export async function fetchRepoInfo(repoInput: string, token?: string) {
+  const { owner, repo } = parseGitHubRepo(repoInput);
+  const res = await githubFetch(`https://api.github.com/repos/${owner}/${repo}`, token);
+  const data = (await res.json()) as any;
   return {
-    fullName: `${owner}/${name}`,
-    shortSha: commit.sha?.slice(0, 7) || sha.slice(0, 7),
-    sha: commit.sha || sha,
+    owner,
+    repo,
+    fullName: String(data.full_name || `${owner}/${repo}`),
+    defaultBranch: String(data.default_branch || "main"),
+    private: Boolean(data.private),
+    stars: Number(data.stargazers_count || 0),
+    url: String(data.html_url || `https://github.com/${owner}/${repo}`)
+  };
+}
+
+export async function fetchRepoZip(repoInput: string, branch?: string, token?: string): Promise<{ buffer: Buffer; fullName: string; branch: string }> {
+  const info = await fetchRepoInfo(repoInput, token);
+  const targetBranch = (branch || "").trim() || info.defaultBranch;
+  const res = await githubFetch(
+    `https://api.github.com/repos/${info.owner}/${info.repo}/zipball/${encodeURIComponent(targetBranch)}`,
+    token
+  );
+  const buffer = Buffer.from(await res.arrayBuffer());
+  return { buffer, fullName: info.fullName, branch: targetBranch };
+}
+
+export async function fetchRecentCommits(repoInput: string, branch?: string, token?: string): Promise<{ info: Awaited<ReturnType<typeof fetchRepoInfo>>; commits: GitHubCommitSummary[] }> {
+  const info = await fetchRepoInfo(repoInput, token);
+  const targetBranch = (branch || "").trim() || info.defaultBranch;
+  const res = await githubFetch(
+    `https://api.github.com/repos/${info.owner}/${info.repo}/commits?sha=${encodeURIComponent(targetBranch)}&per_page=10`,
+    token
+  );
+  const raw = (await res.json()) as any[];
+  const commits: GitHubCommitSummary[] = (Array.isArray(raw) ? raw : []).map((c) => ({
+    sha: String(c.sha || ""),
+    shortSha: String(c.sha || "").slice(0, 7),
+    message: String(c.commit?.message || "").split(/\r?\n/)[0],
+    author: String(c.commit?.author?.name || c.author?.login || "unknown"),
+    date: String(c.commit?.author?.date || ""),
+    url: String(c.html_url || "")
+  }));
+  return { info, commits };
+}
+
+export async function fetchCommitPatch(repoInput: string, sha: string, token?: string) {
+  const { owner, repo } = parseGitHubRepo(repoInput);
+  const res = await githubFetch(`https://api.github.com/repos/${owner}/${repo}/commits/${encodeURIComponent(sha)}`, token);
+  const data = (await res.json()) as any;
+  const files = Array.isArray(data.files) ? data.files : [];
+  const patchText = files
+    .filter((f: any) => typeof f.patch === "string" && f.patch.trim())
+    .map((f: any) => `// === File: ${f.filename} (${f.status}) ===\n${f.patch}`)
+    .join("\n\n")
+    .slice(0, 50_000);
+
+  return {
+    fullName: `${owner}/${repo}`,
+    sha: String(data.sha || sha),
+    shortSha: String(data.sha || sha).slice(0, 7),
+    message: String(data.commit?.message || "").split(/\r?\n/)[0],
+    author: String(data.commit?.author?.name || data.author?.login || "unknown"),
+    filesChanged: files.length,
     patchText
   };
 }
+
