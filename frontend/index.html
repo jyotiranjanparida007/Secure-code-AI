@@ -1,0 +1,79 @@
+<!doctype html><html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <meta name="theme-color" content="#f7f6f0"/>
+  <link rel="stylesheet" href="/dist/assets/ivory-sage.css"/>
+  <link rel="stylesheet" href="/dist/assets/notifications.css"/>
+  <link rel="stylesheet" href="/dist/assets/security-monitor.css"/>
+  <title>SecureCode AI</title>
+  <script defer src="/dist/assets/greeting.js"></script>
+  <script defer src="/dist/assets/notification-center.js"></script>
+  <script defer src="/dist/assets/security-monitor.js"></script>
+  <script>
+    (() => {
+      const updateNotificationDot = () => {
+        document.querySelectorAll(".notify-dot").forEach((dot) => {
+          dot.style.display = "Notification" in window && Notification.permission === "granted" ? "block" : "none";
+        });
+      };
+
+      document.addEventListener("click", async (event) => {
+        const bell = event.target.closest(".icon-btn");
+        if (!bell || !bell.querySelector(".lucide-bell")) return;
+
+        if (!("Notification" in window)) {
+          window.dispatchEvent(new CustomEvent("securecode-notify", {
+            detail: { title: "Notifications unavailable", body: "This browser does not support notifications." }
+          }));
+          return;
+        }
+
+        const permission = Notification.permission === "default"
+          ? await Notification.requestPermission()
+          : Notification.permission;
+
+        updateNotificationDot();
+        if (permission === "granted") {
+          new Notification("SecureCode AI", {
+            body: "Notifications are active.",
+            tag: "securecode-notifications"
+          });
+        } else {
+          window.dispatchEvent(new CustomEvent("securecode-notify", {
+            detail: { title: "Notifications not enabled", body: "Allow notifications for this site in browser settings." }
+          }));
+        }
+      });
+
+      const startObserver = () => {
+        updateNotificationDot();
+        new MutationObserver(updateNotificationDot).observe(document.body, { childList: true, subtree: true });
+      };
+      document.readyState === "loading"
+        ? document.addEventListener("DOMContentLoaded", startObserver, { once: true })
+        : startObserver();
+    })();
+  </script>
+  <script>
+    (() => {
+      try {
+        const token = localStorage.getItem("securecode-token");
+        if (!token) return;
+        const parts = token.split(".");
+        if (parts.length !== 3) {
+          localStorage.removeItem("securecode-token");
+          return;
+        }
+        const payload = JSON.parse(atob(parts[1].replace(/-/g, "+").replace(/_/g, "/")));
+        if (payload.ver !== 2 || !payload.exp || payload.exp * 1000 <= Date.now()) {
+          localStorage.removeItem("securecode-token");
+        }
+      } catch {
+        localStorage.removeItem("securecode-token");
+      }
+    })();
+  </script>
+</head>
+<body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body>
+</html>
