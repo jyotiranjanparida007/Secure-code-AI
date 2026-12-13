@@ -2,8 +2,8 @@ import "dotenv/config";
 import express from "express";
 import mongoose from "mongoose";
 import cors from "cors";
-import helmet from "helmet";
-import rateLimit from "express-rate-limit";
+import { default as helmet } from "helmet";
+import { rateLimit } from "express-rate-limit";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { User, Project, Scan } from "./models.js";
@@ -30,6 +30,16 @@ if (process.env.NODE_ENV === "production" && process.env.TRUST_PROXY !== "1") {
   // Cloud/reverse-proxy deployments must opt in to trusted proxy handling explicitly.
 }
 
+const allowedOrigins = [
+  "http://localhost:5173",
+  "http://localhost:4173",
+  "http://127.0.0.1:5173",
+  "http://127.0.0.1:4173",
+  ...((process.env.CLIENT_URL || "").split(",").map((value) => value.trim()).filter((value) =>
+    value.startsWith("http://") || value.startsWith("https://")
+  ))
+].filter((value, index, values) => values.indexOf(value) === index);
+
 app.use(helmet({
   contentSecurityPolicy: {
     directives: {
@@ -38,14 +48,12 @@ app.use(helmet({
       styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
       fontSrc: ["'self'", "https://fonts.gstatic.com"],
       imgSrc: ["'self'", "data:"],
-      connectSrc: ["'self'", ...((process.env.CLIENT_URL || "").split(",").map(v => v.trim()).filter(Boolean))]
+      connectSrc: ["'self'", ...allowedOrigins]
     }
   },
   crossOriginResourcePolicy: { policy: "same-site" },
   strictTransportSecurity: process.env.NODE_ENV === "production" ? { maxAge: 15552000, includeSubDomains: true, preload: true } : false
 }));
-const allowedOrigins = (process.env.CLIENT_URL || "http://localhost:5173,http://localhost:4173")
-  .split(",").map((value) => value.trim()).filter(Boolean);
 app.use(cors({
   origin(origin, callback) {
     // Allow non-browser tools (curl/Postman) and explicitly configured frontend origins.
@@ -82,14 +90,14 @@ app.post("/api/auth/register", authLimiter, async (req, res, next) => {
   try {
     const input = registerSchema.parse(req.body);
     const email = input.email.toLowerCase();
-    if (await User.findOne({ email })) return res.status(201).json({ success: true, message: "If the account is eligible, registration will be completed." });
+    if (await User.findOne({ email })) return res.status(409).json({ error: "An account with this email already exists" });
     const user = await User.create({ name: input.name, email, passwordHash: await bcrypt.hash(input.password, 12) });
     res.status(201).json({ token: signToken(String(user._id)), user: { id: user._id, name: user.name, email: user.email } });
   } catch (e) { next(e); }
 });
 app.post("/api/auth/login", authLimiter, async (req, res, next) => {
   try {
-    const input = z.object({ email: z.string().email(), password: z.string() }).parse(req.body);
+    const input = z.object({ email: z.string().trim().email(), password: z.string().min(1).max(100) }).parse(req.body);
     const user = await User.findOne({ email: input.email.toLowerCase() });
     if (!user || !(await bcrypt.compare(input.password, user.passwordHash))) {
       recordAuthFailure(req);
@@ -241,11 +249,22 @@ app.get("/api/dashboard/stats", requireAuth, async (req: AuthedRequest, res, nex
 });
 
 app.use((err: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
-  if (err instanceof z.ZodError) return res.status(400).json({error:"Validation failed", details:err.issues});
+  if (err instanceof z.ZodError) return res.status(400).json({
+    error: "Validation failed",
+    details: err.issues.map((issue) => ({
+      field: issue.path.join("."),
+      message: issue.message
+    }))
+  });
   if (err?.type === "entity.too.large" || err?.status === 413) return res.status(413).json({ error: "Request body too large", code: "FIREWALL_BODY_LIMIT" });
-  if (process.env.NODE_ENV !== "production") console.error("Unhandled request error");
+  if (process.env.NODE_ENV !== "production") {
+    console.error("Unhandled request error:", err);
+  }
   const status = err?.status && err.status >= 400 && err.status < 500 ? err.status : 500;
-  res.status(status).json({ error: status === 500 ? "Internal server error" : "Request failed" });
+  res.status(status).json({
+    error: status === 500 ? "Internal server error" : "Request failed",
+    ...(process.env.NODE_ENV !== "production" && err?.message ? { detail: err.message } : {})
+  });
 });
 
 const port = Number(process.env.PORT || 5001);
