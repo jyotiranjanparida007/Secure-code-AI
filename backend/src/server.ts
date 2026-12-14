@@ -18,6 +18,7 @@ import { applicationFirewall, getFirewallEvents, getFirewallStatus, recordAuthFa
 const app = express();
 app.disable("x-powered-by");
 if (process.env.TRUST_PROXY === "1") app.set("trust proxy", 1);
+const port = Number(process.env.PORT || 5001);
 
 if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
   console.error("Startup validation failed: JWT_SECRET is missing or too short.");
@@ -32,10 +33,13 @@ if (process.env.NODE_ENV === "production" && process.env.TRUST_PROXY !== "1") {
 }
 
 const allowedOrigins = [
+  `http://localhost:${port}`,
+  `http://127.0.0.1:${port}`,
   "http://localhost:5173",
   "http://localhost:4173",
   "http://127.0.0.1:5173",
   "http://127.0.0.1:4173",
+  ...(process.env.RENDER_EXTERNAL_URL ? [process.env.RENDER_EXTERNAL_URL] : []),
   ...((process.env.CLIENT_URL || "").split(",").map((value) => value.trim()).filter((value) =>
     value.startsWith("http://") || value.startsWith("https://")
   ))
@@ -71,7 +75,7 @@ app.use("/api", rateLimit({ windowMs: 60_000, limit: 100, standardHeaders: true,
 app.use(express.static(resolve(process.cwd(), "dist", "public")));
 const authLimiter = rateLimit({
   windowMs: Number(process.env.AUTH_RATE_WINDOW_MS || 900_000),
-  limit: Number(process.env.AUTH_RATE_LIMIT || 10),
+  limit: Number(process.env.AUTH_RATE_LIMIT || 30),
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: "Too many authentication requests. Try again later." }
@@ -269,7 +273,6 @@ app.use((err: any, _req: express.Request, res: express.Response, _next: express.
   });
 });
 
-const port = Number(process.env.PORT || 5001);
 mongoose.set("strictQuery", true);
 mongoose.connect(process.env.MONGODB_URI!).then(() => app.listen(port, () => console.log(`SecureCode API listening on ${port}`)))
   .catch(() => { console.error("Startup validation failed: database connection unavailable."); process.exit(1); });

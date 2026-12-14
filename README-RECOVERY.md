@@ -17,7 +17,7 @@ Copy `.env.example` to `.env`, then fill in:
 - `AI_API_KEY`: optional; AI summaries and suggested fixes need a valid provider key
 
 Do not share `.env` or upload it to GitHub.
-Required environment variables are `MONGODB_URI` and `JWT_SECRET`. `JWT_SECRET` must be at least 32 characters. Optional firewall settings are documented in `backend/.env.example`. If `NODE_ENV=production`, set `TRUST_PROXY=1` only when the application is behind an explicitly trusted reverse proxy.
+Required environment variables are `MONGODB_URI` and `JWT_SECRET`. `JWT_SECRET` must be at least 32 characters. Authentication is limited to 30 requests per IP every 15 minutes by default; adjust `AUTH_RATE_LIMIT` and `AUTH_RATE_WINDOW_MS` in `backend/.env.example` if needed. Optional firewall settings are documented there as well. If `NODE_ENV=production`, set `TRUST_PROXY=1` only when the application is behind an explicitly trusted reverse proxy.
 
 ## 2. Start backend
 In `backend`:

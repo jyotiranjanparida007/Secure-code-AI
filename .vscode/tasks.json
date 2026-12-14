@@ -1,0 +1,22 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Run SecureCode AI",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"start",
+				"--prefix",
+				"backend"
+			],
+			"options": {
+				"env": {
+					"MONGODB_URI": "mongodb://127.0.0.1:27017/securecode_ai"
+				}
+			},
+			"isBackground": true,
+			"problemMatcher": []
+		}
+	]
+}
