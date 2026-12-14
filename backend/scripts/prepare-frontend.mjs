@@ -13,14 +13,20 @@ if (!existsSync(resolve(frontendSource, "index.html"))) {
 
 cpSync(frontendSource, frontendOutput, { recursive: true, force: true });
 
+let productionApiBaseFound = false;
 for (const filename of readdirSync(assetsOutput).filter((name) => name.endsWith(".js"))) {
   const filePath = resolve(assetsOutput, filename);
   const contents = readFileSync(filePath, "utf8");
-  const updated = contents.replace(/https?:\/\/localhost:500[01](\/api)?/g, "/api");
-  if (updated !== contents) writeFileSync(filePath, updated);
-  if (/https?:\/\/localhost:500[01]/.test(updated)) {
+  if (contents.includes("https://secure-code-ai-backend.onrender.com/api")) {
+    productionApiBaseFound = true;
+  }
+  if (/https?:\/\/localhost:500[01]/.test(contents)) {
     throw new Error(`Local API URL remains in production asset: ${filename}`);
   }
 }
 
-console.log("Prepared frontend for same-origin production deployment.");
+if (!productionApiBaseFound) {
+  throw new Error("Production API base URL is missing from frontend assets.");
+}
+
+console.log("Prepared frontend for production API deployment.");
