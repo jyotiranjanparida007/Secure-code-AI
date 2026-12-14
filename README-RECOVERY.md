@@ -33,18 +33,26 @@ Open a second terminal from the `frontend` folder:
 npx --yes serve dist -l 4173
 ```
 Open `http://localhost:4173`.
-For local use, the compiled frontend calls the API at `http://localhost:5001`; keep the backend running. CORS allows ports 5173 and 4173 by default.
+For local use, configure the frontend API before building it. In PowerShell, from `frontend`:
+```powershell
+$env:SECURECODE_API_BASE_URL = "http://localhost:5001/api"
+npm run build
+npx --yes serve dist -l 4173
+```
+Keep the backend running on the configured port. CORS allows ports 5173 and 4173 by default.
 
-## Deploy the full app to Render
-The repository includes a Render Blueprint in `render.yaml`. It builds the backend and bundled frontend together, then serves both from one Render web service. The production build rewrites the frontend's baked-in localhost API references to same-origin URLs.
+## Deploy the frontend to Vercel and the backend to Render
+The frontend is a preserved production bundle in `frontend/dist`; the original component source is not present. Its build script injects `SECURECODE_API_BASE_URL` at build time without adding credentials to the browser bundle.
 
 1. Push this repository to GitHub and create or select a MongoDB Atlas database.
 2. In Render, choose **New → Blueprint**, connect the repository, and apply `render.yaml`.
-3. When prompted, set `MONGODB_URI` to the Atlas connection string. Render generates `JWT_SECRET`.
-4. In Atlas Network Access, allow connections from Render. Restrict access to Render's outbound IPs when available; otherwise use Atlas's documented public-hosting option.
-5. Wait for the Render health check at `/api/health` to pass, then open the service URL.
+3. Set `MONGODB_URI` to the Atlas connection string and `CLIENT_URL` to the exact Vercel frontend origin (for example, `https://secure-code-ai-dist.vercel.app`). Render generates `JWT_SECRET`.
+4. In Vercel, set the project root to `frontend`. Use `npm run build` as the build command and `dist` as the output directory.
+5. Set the Vercel environment variable `SECURECODE_API_BASE_URL` to `https://secure-code-ai-backend.onrender.com/api` for Production and any other deployment environments you use. This is a public API URL, not a secret.
+6. In Atlas Network Access, allow connections from Render. Restrict access to Render's outbound IPs when available; otherwise use Atlas's documented public-hosting option.
+7. Wait for Render's `/api/health` to report `"database":"connected"`, then open the Vercel deployment.
 
-Do not set `CLIENT_URL` for this single-origin deployment. Set it only when you intentionally host the frontend on a separate domain. Never put secrets in `render.yaml` or commit `.env`.
+The Vercel rewrite to Render remains as a same-origin fallback when `SECURECODE_API_BASE_URL` is unset. The Render Blueprint can also serve the frontend itself, using same-origin `/api` requests. Never put secrets in Vercel frontend environment variables or `render.yaml`, and never commit `.env`.
 
 ## 4. Backend checks
 ```bash

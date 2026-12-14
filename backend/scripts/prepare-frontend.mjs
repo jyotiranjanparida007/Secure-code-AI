@@ -13,19 +13,14 @@ if (!existsSync(resolve(frontendSource, "index.html"))) {
 
 cpSync(frontendSource, frontendOutput, { recursive: true, force: true });
 
-let rewrittenReferences = 0;
 for (const filename of readdirSync(assetsOutput).filter((name) => name.endsWith(".js"))) {
   const filePath = resolve(assetsOutput, filename);
   const contents = readFileSync(filePath, "utf8");
-  const updated = contents.replace(/http:\/\/localhost:5001/g, () => {
-    rewrittenReferences += 1;
-    return "";
-  });
+  const updated = contents.replace(/https?:\/\/localhost:500[01](\/api)?/g, "/api");
   if (updated !== contents) writeFileSync(filePath, updated);
-}
-
-if (rewrittenReferences !== 3) {
-  throw new Error(`Expected to rewrite 3 local API references, found ${rewrittenReferences}.`);
+  if (/https?:\/\/localhost:500[01]/.test(updated)) {
+    throw new Error(`Local API URL remains in production asset: ${filename}`);
+  }
 }
 
 console.log("Prepared frontend for same-origin production deployment.");

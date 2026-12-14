@@ -39,6 +39,7 @@ const allowedOrigins = [
   "http://localhost:4173",
   "http://127.0.0.1:5173",
   "http://127.0.0.1:4173",
+  "https://secure-code-ai-dist.vercel.app",
   ...(process.env.RENDER_EXTERNAL_URL ? [process.env.RENDER_EXTERNAL_URL] : []),
   ...((process.env.CLIENT_URL || "").split(",").map((value) => value.trim()).filter((value) =>
     value.startsWith("http://") || value.startsWith("https://")
@@ -90,7 +91,7 @@ app.param("id", (req, res, next, value) => {
   if (!/^[a-fA-F0-9]{24}$/.test(value)) return res.status(400).json({ error: "Invalid identifier" });
   next();
 });
-const passwordSchema = z.string().min(12).max(100).regex(/[a-z]/, "Password must include a lowercase letter").regex(/[A-Z]/, "Password must include an uppercase letter").regex(/[0-9]/, "Password must include a number").regex(/[^A-Za-z0-9]/, "Password must include a symbol");
+const passwordSchema = z.string().min(6, "Password must be at least 6 characters").max(100);
 const registerSchema = z.object({ name: z.string().trim().min(2).max(80), email: z.string().trim().email().max(254), password: passwordSchema });
 app.post("/api/auth/register", authLimiter, async (req, res, next) => {
   try {
@@ -98,8 +99,13 @@ app.post("/api/auth/register", authLimiter, async (req, res, next) => {
     const email = input.email.toLowerCase();
     if (await User.findOne({ email })) return res.status(409).json({ error: "An account with this email already exists" });
     const user = await User.create({ name: input.name, email, passwordHash: await bcrypt.hash(input.password, 12) });
-    res.status(201).json({ token: signToken(String(user._id)), user: { id: user._id, name: user.name, email: user.email } });
-  } catch (e) { next(e); }
+    res.status(201).json({ message: "Registration successful", token: signToken(String(user._id)), user: { id: user._id, name: user.name, email: user.email } });
+  } catch (error) {
+    if (typeof error === "object" && error !== null && "code" in error && error.code === 11000) {
+      return res.status(409).json({ error: "An account with this email already exists" });
+    }
+    next(error);
+  }
 });
 app.post("/api/auth/login", authLimiter, async (req, res, next) => {
   try {
@@ -274,8 +280,18 @@ app.use((err: any, _req: express.Request, res: express.Response, _next: express.
 });
 
 mongoose.set("strictQuery", true);
-mongoose.connect(process.env.MONGODB_URI!).then(() => app.listen(port, () => console.log(`SecureCode API listening on ${port}`)))
-  .catch(() => { console.error("Startup validation failed: database connection unavailable."); process.exit(1); });
+mongoose.connect(process.env.MONGODB_URI!, {
+  serverSelectionTimeoutMS: 30_000
+}).then(() => {
+  app.listen(port, () => console.log(`SecureCode API listening on ${port}`));
+}).catch((error: unknown) => {
+  const message = error instanceof Error ? error.message : "Unknown database connection error";
+  console.error("Startup validation failed: database connection unavailable.");
+  if (process.env.NODE_ENV !== "production") {
+    console.error(`Database error: ${message}`);
+  }
+  process.exit(1);
+});
 
 process.on("unhandledRejection", () => console.error("A process-level asynchronous error occurred."));
 process.on("uncaughtException", () => {
