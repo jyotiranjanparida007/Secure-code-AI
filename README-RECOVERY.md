@@ -33,7 +33,18 @@ Open a second terminal from the `frontend` folder:
 npx --yes serve dist -l 4173
 ```
 Open `http://localhost:4173`.
-The compiled frontend calls the API at `http://localhost:5001`; keep the backend running. CORS allows ports 5173 and 4173 by default.
+For local use, the compiled frontend calls the API at `http://localhost:5001`; keep the backend running. CORS allows ports 5173 and 4173 by default.
+
+## Deploy the full app to Render
+The repository includes a Render Blueprint in `render.yaml`. It builds the backend and bundled frontend together, then serves both from one Render web service. The production build rewrites the frontend's baked-in localhost API references to same-origin URLs.
+
+1. Push this repository to GitHub and create or select a MongoDB Atlas database.
+2. In Render, choose **New → Blueprint**, connect the repository, and apply `render.yaml`.
+3. When prompted, set `MONGODB_URI` to the Atlas connection string. Render generates `JWT_SECRET`.
+4. In Atlas Network Access, allow connections from Render. Restrict access to Render's outbound IPs when available; otherwise use Atlas's documented public-hosting option.
+5. Wait for the Render health check at `/api/health` to pass, then open the service URL.
+
+Do not set `CLIENT_URL` for this single-origin deployment. Set it only when you intentionally host the frontend on a separate domain. Never put secrets in `render.yaml` or commit `.env`.
 
 ## 4. Backend checks
 ```bash

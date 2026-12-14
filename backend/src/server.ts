@@ -1,5 +1,6 @@
 import "dotenv/config";
 import express from "express";
+import { resolve } from "node:path";
 import mongoose from "mongoose";
 import cors from "cors";
 import { default as helmet } from "helmet";
@@ -67,6 +68,7 @@ app.use(cors({
 app.use(express.json({ limit: process.env.FIREWALL_MAX_BODY_BYTES || "1mb" }));
 app.use(applicationFirewall);
 app.use("/api", rateLimit({ windowMs: 60_000, limit: 100, standardHeaders: true, legacyHeaders: false }));
+app.use(express.static(resolve(process.cwd(), "dist", "public")));
 const authLimiter = rateLimit({
   windowMs: Number(process.env.AUTH_RATE_WINDOW_MS || 900_000),
   limit: Number(process.env.AUTH_RATE_LIMIT || 10),
